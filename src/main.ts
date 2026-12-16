@@ -1,5 +1,6 @@
 import './style.css';
 import { icon } from './icons';
+import { awardGamePoints, mountPointsPanel } from './points';
 import {
   BEST_PREFIX,
   compareBest,
@@ -148,6 +149,7 @@ app.innerHTML = `
     <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   </div>
 `;
+mountPointsPanel('schulte-grid');
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const game = $('#game');
@@ -421,9 +423,11 @@ function startGame(): void {
 }
 
 function finishGame(): void {
+  if (state.phase !== 'playing') return;
   stopTimer();
   state.phase = 'complete';
   state.elapsed = elapsedNow();
+  awardGamePoints('schulte-grid', String(Date.now()));
   const score: BestScore = { seconds: state.elapsed, mistakes: state.mistakes, finishedAt: Date.now() };
   const best = compareBest(score, readBest(state.size));
   writeBest(state.size, best);
