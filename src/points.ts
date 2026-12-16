@@ -8,7 +8,7 @@ function paint(): void { const node = document.querySelector<HTMLElement>('[data
 export function mountPointsPanel(gameId: string): void {
   if (document.querySelector('[data-points-panel]')) return;
   const panel = document.createElement('aside'); panel.dataset.pointsPanel = '';
-  panel.innerHTML = `<strong>乐园积分</strong><span data-points-balance></span><details><summary>积分规则</summary><p>每完成一局可得 1 积分；每款游戏每天最多得 10 积分，按 UTC+8 日期计算。每 100 积分记录为 1 元价值，但本功能不支持提现或兑换。积分只保存在此设备当前浏览器的本地存储中；清理浏览器数据或更换设备、浏览器会导致无法读取。</p><small>当前游戏：${gameId}</small></details>`;
+  panel.innerHTML = `<strong>乐园积分</strong><span data-points-balance></span><details><summary>积分规则</summary><p>每完成一局至少可得 10 积分；每款游戏每天最多得 100 积分，按 UTC+8 日期计算。每 100 积分记录为 1 元价值，但本功能不支持提现或兑换。积分只保存在此设备当前浏览器的本地存储中；清理浏览器数据或更换设备、浏览器会导致无法读取。</p><small>当前游戏：${gameId}</small></details>`;
   Object.assign(panel.style, { position: 'relative', margin: '18px auto', padding: '12px 16px', maxWidth: '720px', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center', borderRadius: '14px', background: '#fff7df', color: '#4b3820', font: '14px/1.5 system-ui,sans-serif', boxShadow: '0 4px 18px #4b38201c' });
   panel.querySelector('strong')!.style.color = '#8b5a12';
   panel.querySelector('details')!.style.flexBasis = '100%';
@@ -19,8 +19,8 @@ export function awardGamePoints(gameId: string, runId: string): boolean {
   const ledger = read(), key = `${gameId}:${runId}`;
   if (ledger.awards.some(award => award.key === key)) return false;
   const date = utc8Day(new Date()), earnedToday = ledger.awards.filter(award => award.game === gameId && utc8Day(new Date(award.at)) === date).reduce((total, award) => total + award.points, 0);
-  if (earnedToday >= 10) return false;
-  ledger.points += 1; ledger.awards.push({ key, game: gameId, points: 1, at: new Date().toISOString() }); ledger.awards = ledger.awards.slice(-1000); ledger.updatedAt = new Date().toISOString();
+  if (earnedToday >= 100) return false;
+  ledger.points += 10; ledger.awards.push({ key, game: gameId, points: 10, at: new Date().toISOString() }); ledger.awards = ledger.awards.slice(-1000); ledger.updatedAt = new Date().toISOString();
   try { localStorage.setItem(KEY, JSON.stringify(ledger)); } catch { return false; }
   paint(); window.dispatchEvent(new CustomEvent("cc-points-updated", { detail: ledger })); return true;
 }
