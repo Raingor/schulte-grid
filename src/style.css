@@ -1082,3 +1082,8 @@ h1 em { color: var(--coral); font-style: normal; white-space: nowrap; }
     font-size: 12px;
   }
 }
+ .challenge-picker { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0; font-size:14px; }
+ .challenge-picker select { font:inherit; color:inherit; background:#fffdf7; border:1px solid #b8c6b5; border-radius:10px; padding:9px; }
+ .score-history { margin-top:20px; padding-top:16px; border-top:1px solid #d6dfd1; font-size:13px; }
+ .score-history h3 { margin:0 0 8px; font-size:15px; }
+ .score-history ol { padding-left:20px; line-height:1.9; }

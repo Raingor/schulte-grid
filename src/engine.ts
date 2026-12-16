@@ -1,6 +1,26 @@
 export type GridSize = 5 | 6 | 7;
 export type Rng = () => number;
 
+export function utc8DateKey(date = new Date()): string {
+  return new Date(date.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function seededRandom(seedText: string): Rng {
+  let seed = 2166136261;
+  for (const char of seedText) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+  return () => {
+    seed += 0x6d2b79f5;
+    let value = seed;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function createDailyNumbers(size: GridSize, date = new Date()): number[] {
+  return createShuffledNumbers(size, seededRandom(`schulte:${utc8DateKey(date)}:${size}`));
+}
+
 export const GRID_SIZES: readonly GridSize[] = [5, 6, 7];
 export const BEST_PREFIX = '{{SECRET_ebt8fnfy}}-';
 export const SOUND_KEY = '{{SECRET_2wcg6apj}}';

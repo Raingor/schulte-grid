@@ -4,6 +4,7 @@ import {
   BEST_PREFIX,
   compareBest,
   createShuffledNumbers,
+  createDailyNumbers,
   formatTime,
   GRID_SIZES,
   isSolved,
@@ -11,6 +12,8 @@ import {
   progressAfterTap,
   serializeBest,
   SOUND_KEY,
+  utc8DateKey,
+  normalizeBest,
   type BestScore,
   type GridSize,
 } from './engine';
@@ -75,11 +78,13 @@ app.innerHTML = `
           <div class="board" id="board" role="grid" aria-label="数字方格棋盘" data-size="5"></div>
         </div>
 
+        <label class="challenge-picker">练习方式 <select id="mode"><option value="classic">随机练习</option><option value="daily">每日同图挑战</option></select><span id="challengeDay"></span></label>
         <div class="game-actions">
           <button class="primary-button" id="start" type="button"><span>开始计时</span>${icon('timer')}</button>
           <button class="text-button" id="restart" type="button">${icon('restart')}<span>重新打乱</span></button>
         </div>
-        <p class="key-hint">先想好数字落点，再下手；手机屏幕上也尽量用余光扫全图。</p>
+        <p class="key-hint">每日布局按 UTC+8 零点更新；同一天同尺寸可重复挑战，成绩独立记录。</p>
+        <section class="score-history" aria-labelledby="historyTitle"><h3 id="historyTitle">最近成绩与趋势</h3><p id="historyTrend">完成一局后查看自己的进步。</p><ol id="scoreHistory"></ol></section>
       </div>
 
       <aside class="side-column">
@@ -154,9 +159,10 @@ const soundButton = $<HTMLButtonElement>('#sound');
 const sizeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-size]'));
 const bearImg = $<HTMLImageElement>('#bearImg');
 const announcement = $('#announcement');
+const modeSelect = $<HTMLSelectElement>('#mode');
 
 function bestKey(size: GridSize): string {
-  return `${BEST_PREFIX}${size}`;
+  return `${BEST_PREFIX}${size}${state.mode === 'daily' ? `:daily:${state.day}` : ''}`;
 }
 
 function readBest(size: GridSize): BestScore | null {
@@ -184,6 +190,8 @@ function readSound(): boolean {
 }
 
 const state = {
+  mode: 'classic' as 'classic' | 'daily',
+  day: utc8DateKey(),
   size: 5 as GridSize,
   numbers: [] as number[],
   phase: 'ready' as Phase,
@@ -284,6 +292,24 @@ function renderBest(): void {
   $('#bestNote').textContent = best
     ? `${state.size}×${state.size} 最快 ${formatTime(best.seconds)}，失误 ${best.mistakes} 次。`
     : `完成一次 ${state.size}×${state.size}，就会留下纪录。`;
+  const history = readHistory();
+  $('#scoreHistory').replaceChildren(...history.slice(-5).reverse().map(score => {
+    const item = document.createElement('li');
+    item.textContent = `${utc8DateKey(new Date(score.finishedAt))} · ${formatTime(score.seconds)} · 失误 ${score.mistakes} 次`;
+    return item;
+  }));
+  const latest = history.at(-1);
+  const previous = history.at(-2);
+  $('#historyTrend').textContent = latest && previous
+    ? `相比上一局${latest.seconds <= previous.seconds ? '快' : '慢'} ${Math.abs(latest.seconds - previous.seconds).toFixed(1)} 秒；仅比较当前方式与尺寸。`
+    : '完成两局后显示用时变化；保留最近 30 局。';
+}
+
+function readHistory(): BestScore[] {
+  try {
+    const values: unknown = JSON.parse(localStorage.getItem(`${bestKey(state.size)}:history`) ?? '[]');
+    return Array.isArray(values) ? values.map(normalizeBest).filter((value): value is BestScore => value !== null).slice(-30) : [];
+  } catch { return []; }
 }
 
 function render(): void {
@@ -307,6 +333,9 @@ function render(): void {
   game.dataset.mistakes = String(state.mistakes);
   game.dataset.elapsed = formatTime(state.phase === 'playing' ? elapsedNow() : state.elapsed);
   startButton.hidden = state.phase !== 'ready';
+  modeSelect.disabled = state.phase === 'playing';
+  $('#challengeDay').textContent = state.mode === 'daily' ? `${state.day} · UTC+8` : '随机布局';
+  restartButton.querySelector('span')!.textContent = state.mode === 'daily' ? '重试今日布局' : '重新打乱';
   soundButton.setAttribute('aria-label', state.muted ? '开启音效' : '关闭音效');
   soundButton.setAttribute('aria-pressed', String(!state.muted));
   soundButton.innerHTML = icon(state.muted ? 'muted' : 'sound');
@@ -366,7 +395,8 @@ function resetRound(): void {
   stopTimer();
   window.clearTimeout(wrongTimer);
   window.clearTimeout(correctTimer);
-  state.numbers = createShuffledNumbers(state.size);
+  state.day = utc8DateKey();
+  state.numbers = state.mode === 'daily' ? createDailyNumbers(state.size) : createShuffledNumbers(state.size);
   state.phase = 'ready';
   state.target = 1;
   state.mistakes = 0;
@@ -379,7 +409,7 @@ function resetRound(): void {
 
 function startGame(): void {
   if (state.phase === 'playing') return;
-  if (!state.numbers.length) resetRound();
+  if (!state.numbers.length || (state.mode === 'daily' && state.day !== utc8DateKey())) resetRound();
   state.phase = 'playing';
   state.startedAt = performance.now();
   state.elapsed = 0;
@@ -397,6 +427,7 @@ function finishGame(): void {
   const score: BestScore = { seconds: state.elapsed, mistakes: state.mistakes, finishedAt: Date.now() };
   const best = compareBest(score, readBest(state.size));
   writeBest(state.size, best);
+  try { localStorage.setItem(`${bestKey(state.size)}:history`, JSON.stringify([...readHistory(), score].slice(-30))); } catch { }
   toneAt(523.25, 0, 0.22, 'sine', 0.04);
   toneAt(659.25, 0.1, 0.3, 'sine', 0.035);
   $('#resultCard').hidden = false;
@@ -446,6 +477,11 @@ function handleCell(value: number, button: HTMLButtonElement): void {
   const nextCell = board.querySelector<HTMLButtonElement>(`[data-value="${state.target}"]`);
   nextCell?.focus({ preventScroll: true });
 }
+
+modeSelect.addEventListener('change', () => {
+  state.mode = modeSelect.value === 'daily' ? 'daily' : 'classic';
+  resetRound();
+});
 
 board.addEventListener('click', event => {
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-value]');

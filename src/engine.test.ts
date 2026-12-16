@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   compareBest,
+  createDailyNumbers,
+  utc8DateKey,
   createShuffledNumbers,
   formatTime,
   isCorrectTap,
@@ -19,6 +21,15 @@ const seeded = (values: number[]): Rng => {
 };
 
 describe('schulte grid engine', () => {
+  it('uses the UTC+8 day boundary and repeatable daily layouts', () => {
+    expect(utc8DateKey(new Date('2026-12-14T15:59:59Z'))).toBe('2026-12-14');
+    expect(utc8DateKey(new Date('2026-12-14T16:00:00Z'))).toBe('2026-12-15');
+    const first = createDailyNumbers(5, new Date('2026-12-14T16:00:00Z'));
+    expect(first).toEqual(createDailyNumbers(5, new Date('2026-12-15T12:00:00Z')));
+    expect(first).not.toEqual(createDailyNumbers(5, new Date('2026-12-15T16:00:00Z')));
+    expect(new Set(first).size).toBe(25);
+    expect(createDailyNumbers(6)).toHaveLength(36);
+  });
   it('generates a playable 5x5 permutation with every number once', () => {
     const values = createShuffledNumbers(5, seeded([0.1, 0.7, 0.3, 0.9]));
     expect(values).toHaveLength(25);
